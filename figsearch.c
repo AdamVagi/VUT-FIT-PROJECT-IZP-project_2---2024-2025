@@ -1,29 +1,109 @@
-/**
- * @file figsearch.c
- * @author Adam Vágner <xvagnea00@fit.vutbr.cz>
- * @brief IZP PROJECT 2 => PRÁCE S DATOVÝMI STRUKTURAMI
- * @date 20-11-2024
- *
- */
-
 #include <stdio.h> 
 #include <string.h>
-#include <ctype.h>
 #include <stdlib.h>
+#include <ctype.h>
 
 typedef struct {
     int rows;         
     int columns; 
 } Image;
 
-// Help menu (\t\t - tab character)
 void print_help() {
-    printf("--help\t\tPrint this help message\n");
-    printf("test\t\tCheck if the bitmap file is valid\n");
-    printf("hline\t\tFind the longest horizontal line\n");
-    printf("vline\t\tFind the longest vertical line\n");
-    printf("square\t\tFind the largest square\n");
+    printf("--help  --> print help message\n");
+    printf("test    --> check validity of input data\n");
+    printf("hline   --> find the longest horizontal line\n");
+    printf("vline   --> find the longest vertical line\n");
+    printf("square  --> find the largest square\n");
 }
+
+
+
+// ------------------------------------
+// TODO: valgrind right
+// TODO: rozhodně to rozšukat do méně funkcí (protože tohle celý je docela schizácký)
+// TODO: a dát ty funkce za sebe od vrchu chronolicky
+// TODO: check toho structu, jestli mi k něčemu bude
+// ------------------------------------
+
+
+int main(int argc, char *argv[]) 
+{
+    if (argc < 2 || argc > 3) 
+    {
+        fprintf(stderr, "Invalid\n");
+        return 1;
+    }
+
+    // Switching between arguments
+    switch (argv[1][0]) { //First character of the second command-line argument
+        case '-': // Check for --help
+            if (strcmp(argv[1], "--help") == 0) { // If argument/string comparison is equal
+                print_help(); 
+                return 0;
+            } else {
+                fprintf(stderr, "Invalid\n");
+                return 1;
+            }
+            break;
+
+        case 't': // Check for test
+            if (strcmp(argv[1], "test") == 0) {
+                if (argc < 3) {
+                    fprintf(stderr, "Invalid\n");
+                    return 1;
+                }
+                if (is_valid_bitmap(argv[2], img)) {
+                    return 0; // "Valid" - already printed
+                } else {
+                    return 0; // "Invalid" - already printed
+                }
+            }
+            break;
+
+        case 'h':  // Check for horizontal line
+            if (strcmp(argv[1], "hline") == 0) {
+                if (argc < 3) {
+                    fprintf(stderr, "Invalid\n");
+                    return 1;
+                }
+                return (find_hline(argv[2], img));
+            }
+            break;
+
+        case 'v':  // Check for vertical line
+            if (strcmp(argv[1], "vline") == 0) {
+                if (argc < 3) {
+                    fprintf(stderr, "Invalid\n");
+                    return 1;
+                }
+                return (find_vline(argv[2], img));
+            }
+            break;
+
+        case 's':  // Check for square
+            if (strcmp(argv[1], "square") == 0) {
+                if (argc < 3) {
+                    fprintf(stderr, "Invalid\n");
+                    return 1;
+                }
+                return (find_square(argv[2], img));
+            }
+            break;
+
+        default:
+            fprintf(stderr, "Invalid\n");
+            return 1;
+    }
+
+
+    return 0;
+}
+
+
+
+
+
+
 
 // Checking right form of matrix
 int is_valid_bitmap(char *filename, Image *img) {
@@ -521,5 +601,10 @@ int main(int argc, char *argv[]) {
     // Calling function to handle the arguments
     int result = process_arguments(argc, argv, &img);
 
-    return result; 
+    if(result == 1){
+        return result;
+    } 
+    else {
+        return 0;
+    }
 }
