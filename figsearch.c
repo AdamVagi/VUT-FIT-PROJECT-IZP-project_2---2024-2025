@@ -2,11 +2,12 @@
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <stdbool.h>
 
 typedef struct {
     int rows;         
     int columns; 
-} Image;
+} Matrix;
 
 void print_help() {
     printf("--help  --> print help message\n");
@@ -23,98 +24,79 @@ void print_help() {
 // TODO: rozhodně to rozšukat do méně funkcí (protože tohle celý je docela schizácký)
 // TODO: a dát ty funkce za sebe od vrchu chronolicky
 // TODO: check toho structu, jestli mi k něčemu bude
+// TODO: duplicitní načítání hodnot z matice (v každé funkci na začátku = Read rows and columns)
 // ------------------------------------
 
-
-int main(int argc, char *argv[]) 
+// matrix control
+bool is_valid_bitmap(char *filename, Matrix *img) 
 {
-    if (argc < 2 || argc > 3) 
-    {
-        fprintf(stderr, "Invalid\n");
-        return 1;
-    }
-
-    // Switching between arguments
-    switch (argv[1][0]) { //First character of the second command-line argument
-        case '-': // Check for --help
-            if (strcmp(argv[1], "--help") == 0) { // If argument/string comparison is equal
-                print_help(); 
-                return 0;
-            } else {
-                fprintf(stderr, "Invalid\n");
-                return 1;
-            }
-            break;
-
-        case 't': // Check for test
-            if (strcmp(argv[1], "test") == 0) {
-                if (argc < 3) {
-                    fprintf(stderr, "Invalid\n");
-                    return 1;
-                }
-                if (is_valid_bitmap(argv[2], img)) {
-                    return 0; // "Valid" - already printed
-                } else {
-                    return 0; // "Invalid" - already printed
-                }
-            }
-            break;
-
-        case 'h':  // Check for horizontal line
-            if (strcmp(argv[1], "hline") == 0) {
-                if (argc < 3) {
-                    fprintf(stderr, "Invalid\n");
-                    return 1;
-                }
-                return (find_hline(argv[2], img));
-            }
-            break;
-
-        case 'v':  // Check for vertical line
-            if (strcmp(argv[1], "vline") == 0) {
-                if (argc < 3) {
-                    fprintf(stderr, "Invalid\n");
-                    return 1;
-                }
-                return (find_vline(argv[2], img));
-            }
-            break;
-
-        case 's':  // Check for square
-            if (strcmp(argv[1], "square") == 0) {
-                if (argc < 3) {
-                    fprintf(stderr, "Invalid\n");
-                    return 1;
-                }
-                return (find_square(argv[2], img));
-            }
-            break;
-
-        default:
-            fprintf(stderr, "Invalid\n");
-            return 1;
-    }
-
-
-    return 0;
-}
-
-
-
-
-
-
-
-// Checking right form of matrix
-int is_valid_bitmap(char *filename, Image *img) {
     FILE *file = fopen(filename, "r");
 
-    if (file == NULL) {
+    if (file == NULL) 
+    {
+        fprintf(stderr, "Invalid\n");
+        return false;
+    }
+    
+    // fscanf do not read only one whole line, but 2 input values (the parametres) + skips whitespaces
+    if (fscanf(file, "%d %d", &img->rows, &img->columns) != 2) 
+    {
+        fprintf(stderr, "Invalid\n");
+        fclose(file);
+        return false;
+    }
+
+    if (img->rows <= 0 || img->columns <= 0) {
+        fprintf(stderr, "Invalid\n");
+        fclose(file);
+        return false;
+    }
+
+    char mat_inp_ele; 
+    int counter = 0;
+
+    // fgetc do not skip whispaces
+    while ((mat_inp_ele = fgetc(file)) != EOF) 
+    {
+        if (mat_inp_ele == '0' || mat_inp_ele == '1') 
+        {
+            counter++;
+        }
+        else if (isspace(mat_inp_ele)) 
+        {
+            continue;
+        } 
+        else {
+            fprintf(stderr, "Invalid\n");
+            fclose(file);
+            return false;
+        }
+    }
+
+    // check on size of matrix  ==  rows * columns
+    if (counter != img->rows * img->columns) 
+    {
+        fprintf(stderr, "Invalid\n");
+        fclose(file);
+        return false;
+    }
+
+    fclose(file);
+    return true;
+}
+
+// finging longest horizontal line
+int find_hline(char *filename, Matrix *img) 
+{
+    FILE *file = fopen(filename, "r");
+
+    if (file == NULL) 
+    {
         fprintf(stderr, "Invalid\n");
         return 0;
     }
 
-    // Read rows and columns (just for discarding)
+    // Read rows and columns 
     if (fscanf(file, "%d %d", &img->rows, &img->columns) != 2) {
         fprintf(stderr, "Invalid\n");
         fclose(file);
@@ -128,231 +110,223 @@ int is_valid_bitmap(char *filename, Image *img) {
         return 0;
     }
 
-    char ch;
-    int binary_count = 0;
+    // start + end index
+    int start[2] = {0};             
+    int end[2] = {0};                
+    int temporary_start[2] = {0};   
+    // streak counters 
+    int max_streak = 0;             
+    int streak_count = 0;                     
 
-    // Check 0, 1 and whitespace
-    while ((ch = fgetc(file)) != EOF) {
-        if (ch == '0' || ch == '1') {
-            binary_count++;
-        } else if (isspace(ch)) {
-            continue;
-        } else {
-            fprintf(stderr, "Invalid\n");
+    // matrix data init 
+    int **matrix = malloc(img->rows * sizeof(int *));
+    if (matrix == NULL) 
+    {
+        fprintf(stderr, "Allocation failed\n");
+        fclose(file);
+        return 0;
+    }
+
+    for (int i = 0; i < img->rows; i++) 
+    {
+        matrix[i] = malloc(img->columns * sizeof(int));
+        if (matrix[i] == NULL) 
+        {
+            for (int j = 0; j < i; j++) 
+            {
+                free(matrix[j]);
+            }
+            free(matrix);
+            fprintf(stderr, "Allocation failed\n");
+            fclose(file);
+            return 0;
+        }
+    }
+    
+    // read the matrix data
+    for (int i = 0; i < img->rows; i++) 
+    {
+        // reset streak for each row
+        streak_count = 0; 
+        for (int j = 0; j < img->columns; j++) 
+        {
+            if (fscanf(file, "%d", &matrix[i][j]) != 1) 
+            {
+                fprintf(stderr, "Invalid\n");
+                fclose(file);
+                return 0;
+            }
+
+            // negative
+            if(matrix[i][j] < 0)
+            {
+                fprintf(stderr, "Invalid\n");
+                return 0;
+            }
+            else if(matrix[i][j] == 1)
+            {
+                // start new streak
+                if (streak_count == 0) 
+                { 
+                    temporary_start[0] = i;
+                    temporary_start[1] = j;
+                }
+                streak_count++;
+            } 
+            else {
+                // got 0, update max_streak
+                if (streak_count > max_streak) 
+                {
+                    max_streak = streak_count;
+                    start[0] = temporary_start[0];
+                    start[1] = temporary_start[1];
+                    end[0] = i;
+                    end[1] = j-1; 
+                }
+            }
+        }
+
+        // matrix end, current going streak check 
+        if (streak_count > max_streak) 
+        {
+            max_streak = streak_count;
+            start[0] = temporary_start[0];
+            start[1] = temporary_start[1];
+            end[0] = i;
+            end[1] = img->columns - 1;
+        }
+    }
+
+    if (max_streak == 0) 
+    {
+        printf("Not found\n");
+    } 
+    else {
+        // print result 
+        printf("%d %d %d %d\n", start[0], start[1], end[0], end[1]);
+    }
+
+    for (int i = 0; i < img->rows; i++) 
+    {
+        free(matrix[i]);
+    }
+    free(matrix);
+    fclose(file);
+    return 1;
+}
+
+// finding longest vertical line
+int find_vline(char *filename, Matrix *img) 
+{
+    FILE *file = fopen(filename, "r");
+
+    if (file == NULL) 
+    {
+        fprintf(stderr, "Invalid\n");
+        return 0;
+    }
+
+    if (fscanf(file, "%d %d", &img->rows, &img->columns) != 2) 
+    {
+        fprintf(stderr, "Invalid\n");
+        fclose(file);
+        return 0;
+    }
+
+    if (img->rows <= 0 || img->columns <= 0) {
+        fprintf(stderr, "Invalid\n");
+        fclose(file);
+        return 0;
+    }
+
+    // start + end index
+    int start[2] = {0};             
+    int end[2] = {0};                
+    int temporary_start[2] = {0};   
+    // streak counters
+    int max_streak = 0;             
+    int streak_count = 0;                     
+
+    // matrix data init 
+    int **matrix = malloc(img->columns * sizeof(int *));
+    if (matrix == NULL) 
+    {
+        fprintf(stderr, "Allocation failed\n");
+        fclose(file);
+        return 0;
+    }
+
+    for (int i = 0; i < img->columns; i++) 
+    {
+        matrix[i] = malloc(img->rows * sizeof(int));
+        if (matrix[i] == NULL) 
+        {
+            for (int j = 0; j < i; j++) 
+            {
+                free(matrix[j]);
+            }
+            free(matrix);
+            fprintf(stderr, "Allocation failed\n");
             fclose(file);
             return 0;
         }
     }
 
-    // Check if numbers in matrix  ==  rows * columns
-    if (binary_count != img->rows * img->columns) {
-        fprintf(stderr, "Invalid\n");
-        fclose(file);
-        return 0;
-    }
+    // read matrix data
+    for (int i = 0; i < img->columns; i++) 
+    {
+        // reset streak for every new column
+        streak_count = 0; 
 
-    printf("Valid\n");
-    fclose(file);
-    return 1;
-}
-
-// Searching for longest horizontal line
-int find_hline(char *filename, Image *img) {
-    FILE *file = fopen(filename, "r");
-
-    if (file == NULL) {
-        fprintf(stderr, "Invalid\n");
-        return 0;
-    }
-
-    // Read rows and columns 
-    if (fscanf(file, "%d %d", &img->rows, &img->columns) != 2) {
-        fprintf(stderr, "Invalid\n");
-        fclose(file);
-        return 0;
-    }
-
-    // Check if there is some matrix
-    if (img->rows <= 0 || img->columns <= 0) {
-        fprintf(stderr, "Invalid\n");
-        fclose(file);
-        return 0;
-    }
-
-    int start[2] = {0};             // Start index (row, column)
-    int end[2] = {0};               // End index 
-    int temporary_start[2] = {0};   // Temporary start index 
-    int max_streak = 0;             // Longest streak
-    int streak_count = 0;           // Current strak          
-    int binary_count = 0;           // Number of numbers (check)
-
-    int help_index = 0;
-
-    // Array of pointers, one pointer for one row
-    int **matrix = malloc(img->rows * sizeof(int *));
-    // Pointer for each column
-    for (int i = 0; i < img->rows; i++) {
-        matrix[i] = malloc(img->columns * sizeof(int));
-    }
-
-    // Read the matrix data
-    for (int idx = 0; idx < img->rows; idx++) {
-        streak_count = 0; // Reset streak for each row
-        for (int index = 0; index < img->columns; index++) {
-            binary_count++; // Right amount of numbers in matrix (check)
-            if (fscanf(file, "%d", &matrix[idx][index]) != 1) {
+        for (int j = 0; j < img->rows; j++) 
+        {
+            if (fscanf(file, "%d", &matrix[i][j]) != 1) 
+            {
                 fprintf(stderr, "Invalid\n");
                 fclose(file);
                 return 0;
             }
-            // If negative
-            if(matrix[idx][index] < 0 ){
+
+            if(matrix[i][j] < 0)
+            {
                 fprintf(stderr, "Invalid\n");
                 return 0;
             }
-            else if(matrix[idx][index] == 1){
-                if (streak_count == 0) {  // Start of a new streak
-                    temporary_start[0] = idx;
-                    temporary_start[1] = index;
+
+            else if(matrix[i][j] == 1)
+            {
+                // start new streak
+                if (streak_count == 0) 
+                { 
+                    temporary_start[0] = i;
+                    temporary_start[1] = j;
                 }
                 streak_count++;
-            } else{
-                // If the streak is greater than max_streak, update
-                if (streak_count > max_streak) {
+            } 
+            else {
+                // got 0, update max_streak
+                if (streak_count > max_streak) 
+                {
                     max_streak = streak_count;
                     start[0] = temporary_start[0];
                     start[1] = temporary_start[1];
-                    end[0] = idx;
-                    end[1] = index - 1; 
-                    help_index = idx;
+                    end[0] = index - 1;
+                    end[1] = idx;
                 }
-
-                // Current streak is closer to the left 
-                if ((streak_count == max_streak) && (temporary_start[1] > index)) {
-                    if (idx > help_index) {
-                        start[0] = temporary_start[0];
-                        start[1] = temporary_start[1];
-                        end[0] = idx;
-                        end[1] = index - 1;
-                        help_index = idx;
-                    }
-                }
-                
-                streak_count = 0;  // Reset streak 
             }
         }
 
-        // Check streak at last column 
-        if (streak_count > max_streak) {
+        // matrix end, current going streak check 
+        if (streak_count > max_streak) 
+        {
             max_streak = streak_count;
             start[0] = temporary_start[0];
             start[1] = temporary_start[1];
-            end[0] = idx;
+            end[0] = i;
             end[1] = img->columns - 1;
         }
-        streak_count = 0; 
-    }
 
-    // Check if counted numbers in matrix  ==  matches rows * columns
-    if (binary_count != img->rows * img->columns) {
-        fprintf(stderr, "Invalid\n");
-        fclose(file);
-        return 0;
-    }
-
-    // No string our output
-    if (max_streak == 0) {
-        printf("Not found\n");
-    } else {
-        // Print the longest horizontal line
-        printf("%d %d %d %d\n", start[0], start[1], end[0], end[1]);
-    }
-
-    // Free dynamically allocated memory
-    for (int i = 0; i < img->rows; i++) {
-        free(matrix[i]);
-    }
-    free(matrix);
-
-    fclose(file);
-    return 1;
-}
-
-// Searching for longest vertical line
-int find_vline(char *filename, Image *img) {
-    FILE *file = fopen(filename, "r");
-
-    if (file == NULL) {
-        fprintf(stderr, "Invalid\n");
-        return 0;
-    }
-
-    // Read rows and columns 
-    if (fscanf(file, "%d %d", &img->rows, &img->columns) != 2) {
-        fprintf(stderr, "Invalid\n");
-        fclose(file);
-        return 0;
-    }
-
-    // Check if there is some matrix
-    if (img->rows <= 0 || img->columns <= 0) {
-        fprintf(stderr, "Invalid\n");
-        fclose(file);
-        return 0;
-    }
-
-    int start[2] = {0};             // Start index (row, column)
-    int end[2] = {0};               // End index 
-    int temporary_start[2] = {0};   // Temporary start index
-    int max_streak = 0;             // Longest streak
-    int streak_count = 0;           // Current strak          
-    int binary_count = 0;           // Number of numbers (check)
-
-    // Pointers for each column
-    int **matrix = malloc(img->columns * sizeof(int *));
-
-    // Also pointer for each row in column
-    for (int i = 0; i < img->columns; i++) {
-        matrix[i] = malloc(img->rows * sizeof(int));
-    }
-
-    // Read the matrix data
-    for (int i = 0; i < img->rows; i++) {
-        for (int j = 0; j < img->columns; j++) {
-            if (fscanf(file, "%d", &matrix[i][j]) != 1) { // If successfull
-                fprintf(stderr, "Invalid\n");
-                fclose(file);
-                return 0;
-            }
-            binary_count++; // Checking right amount of writen binary numbers
-        }
-    }
-
-    // Check if number of binary  ==  matrix size
-    if (binary_count != img->rows * img->columns) {
-        fprintf(stderr, "Invalid\n");
-        fclose(file);
-        return 0;
-    }
-
-    fclose(file); // Close the file after reading the matrix
-
-    // Going by columns in readed matrix
-    for (int idx = 0; idx < img->columns; idx++) {
-        streak_count = 0; // Reset streak for new column
-
-        for (int index = 0; index < img->rows; index++) {
-            // If negative number
-            if(matrix[index][idx] < 0 ){
-                fprintf(stderr, "Invalid\n");
-                return 0;
-            }
-            else if (matrix[index][idx] == 1) {
-                if (streak_count == 0) {  // Start of a new streak
-                    temporary_start[0] = index;
-                    temporary_start[1] = idx;
-                }
-                streak_count++;
+            
             } else {
                 // If the streak is greater than max_streak, update
                 if (streak_count > max_streak) {
@@ -402,6 +376,8 @@ int find_vline(char *filename, Image *img) {
         free(matrix[i]);
     }
     free(matrix);
+
+    fclose(file);
 
     return 1;
 }
@@ -523,66 +499,92 @@ int find_square(char *filename, Image *img) {
     return 1;
 }
 
-// Function for handling arguments
-int process_arguments(int argc, char *argv[], Image *img) {
-    // Check if the right number of arguments were given
-    if (argc < 2 || argc > 3) {
+int main(int argc, char *argv[]) 
+{
+    Matrix img = {0}; 
+
+    if (argc < 2 || argc > 3) 
+    {
         fprintf(stderr, "Invalid\n");
         return 1;
     }
 
-    // Switching between arguments
-    switch (argv[1][0]) { //First character of the second command-line argument
-        case '-': // Check for --help
-            if (strcmp(argv[1], "--help") == 0) { // If argument/string comparison is equal
+    // argument disicion
+    switch (argv[1][0]) 
+    { 
+        // HELP
+        case '-': 
+            if (strcmp(argv[1], "--help") == 0)
+            {
                 print_help(); 
                 return 0;
-            } else {
+            } 
+            else {
                 fprintf(stderr, "Invalid\n");
                 return 1;
             }
             break;
 
-        case 't': // Check for test
-            if (strcmp(argv[1], "test") == 0) {
-                if (argc < 3) {
+        // TEST
+        case 't': 
+            if (strcmp(argv[1], "test") == 0) 
+            {
+                if (argc < 3) 
+                {
                     fprintf(stderr, "Invalid\n");
                     return 1;
                 }
-                if (is_valid_bitmap(argv[2], img)) {
-                    return 0; // "Valid" - already printed
-                } else {
-                    return 0; // "Invalid" - already printed
+                bool ret_val = is_valid_bitmap(argv[2], &img);
+                if (ret_val == true) 
+                {
+                    printf("Valid\n");
+                    return 0; 
+                } 
+            }
+            break;
+
+        // HLINE
+        case 'h': 
+            if (strcmp(argv[1], "hline") == 0) 
+            {
+                if (argc < 3) 
+                {
+                    fprintf(stderr, "Invalid\n");
+                    return 1;
+                }
+                /*return 1; → true
+                  return 0; → false*/
+                if(find_hline(argv[2], &img) != 1)
+                {
+                    return 1;
                 }
             }
             break;
 
-        case 'h':  // Check for horizontal line
-            if (strcmp(argv[1], "hline") == 0) {
-                if (argc < 3) {
+        // VLINE
+        case 'v': 
+            if (strcmp(argv[1], "vline") == 0) 
+            {
+                if (argc < 3) 
+                {
                     fprintf(stderr, "Invalid\n");
                     return 1;
                 }
-                return (find_hline(argv[2], img));
-            }
-            break;
-
-        case 'v':  // Check for vertical line
-            if (strcmp(argv[1], "vline") == 0) {
-                if (argc < 3) {
-                    fprintf(stderr, "Invalid\n");
-                    return 1;
-                }
+                // TODO: the same exact thing
                 return (find_vline(argv[2], img));
             }
             break;
 
-        case 's':  // Check for square
-            if (strcmp(argv[1], "square") == 0) {
-                if (argc < 3) {
+        // SQUARE
+        case 's':  
+            if (strcmp(argv[1], "square") == 0) 
+            {
+                if (argc < 3) 
+                {
                     fprintf(stderr, "Invalid\n");
                     return 1;
                 }
+                // TODO: the same exact return type thing
                 return (find_square(argv[2], img));
             }
             break;
@@ -591,20 +593,5 @@ int process_arguments(int argc, char *argv[], Image *img) {
             fprintf(stderr, "Invalid\n");
             return 1;
     }
-    return 1;
-}
-
-int main(int argc, char *argv[]) {
-
-    Image img = {0}; // Initialization of rows and columns
-
-    // Calling function to handle the arguments
-    int result = process_arguments(argc, argv, &img);
-
-    if(result == 1){
-        return result;
-    } 
-    else {
-        return 0;
-    }
+    return 0;
 }
