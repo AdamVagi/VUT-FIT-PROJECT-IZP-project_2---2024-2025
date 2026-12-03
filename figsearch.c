@@ -102,6 +102,9 @@ int find_hline(char *filename, Matrix *img)
         return 0;
     }
 
+    // TODO: vzhledem k tomu, že ve všech funkcích načítám tu matici stejně a pak se jenom liší jakým způsobem je search ( tak na to načítání by to chtělo separátní funkci)
+    // + dát do ní check, kterej bude tady pod tímto
+
     // Read rows and columns 
     if (fscanf(file, "%d %d", &img->rows, &img->columns) != 2) {
         fprintf(stderr, "Invalid\n");
@@ -290,28 +293,36 @@ int find_vline(char *filename, Matrix *img)
         }
     }
 
+    // TODO: tady bude pak potřeba se rozhodnout, jestli to bude potřeba udělat na 2 průchody a nebo to zvládeme celý na jeden (protože ono záleží jestli načítáš po řádcích nebo a po sloupcích a jestli pak hledáš po řádcích a nebo po sloupcích)
+
     // read matrix data
-    for (int i = 0; i < img->columns; i++)
+    for (int i = 0; i < img->rows; i++)
     {
-        // reset streak for every new column
-        streak_count = 0; 
-        
-        for (int j = 0; j < img->rows; j++) 
+        for (int j = 0; j < img->columns; j++) 
         {
             if (fscanf(file, "%d", &matrix[i][j]) != 1) 
             {
                 fprintf(stderr, "Invalid\n");
+                for (int k = 0; k < img->rows; k++)
+                {
+                    free(matrix[k]);
+                }
+                free(matrix);
                 fclose(file);
                 return 0;
             }
+        }
+    }
 
-            if(matrix[i][j] < 0)
-            {
-                fprintf(stderr, "Invalid\n");
-                return 0;
-            }
+    // search by columns
+    for (int j = 0; j < img->columns; j++)
+    {
+        // reset streak for every new column
+        streak_count = 0; 
 
-            else if(matrix[i][j] == 1)
+        for (int i = 0; i < img->rows; i++)
+        {
+            if (matrix[i][j] == 1)
             {
                 // start new streak
                 if (streak_count == 0) 
@@ -320,10 +331,13 @@ int find_vline(char *filename, Matrix *img)
                     temporary_start[1] = j;
                 }
                 streak_count++;
-            } 
+            }
+
             else {
                 // got 0, update max_streak
-                if (streak_count > max_streak) 
+                // longer, or same length but starts in a higher row (first by row, then column)
+                if (streak_count > max_streak ||
+                   (streak_count == max_streak && streak_count > 0 && temporary_start[0] < start[0]))
                 {
                     max_streak = streak_count;
                     start[0] = temporary_start[0];
@@ -331,19 +345,20 @@ int find_vline(char *filename, Matrix *img)
                     end[0] = i - 1;
                     end[1] = j;
                 }
-                
                 streak_count = 0; 
             }
         }
 
+
         // matrix end, current going streak check 
-        if (streak_count > max_streak) 
+        if (streak_count > max_streak ||
+           (streak_count == max_streak && streak_count > 0 && temporary_start[0] < start[0]))
         {
             max_streak = streak_count;
             start[0] = temporary_start[0];
             start[1] = temporary_start[1];
-            end[0] = i;
-            end[1] = img->rows - 1;
+            end[0] = img->rows - 1;
+            end[1] = j;
         }
     }
            
@@ -365,13 +380,14 @@ int find_vline(char *filename, Matrix *img)
 }
 
 // finding biggest square
-int find_square(/*char *filename, Matrix *img*/) 
+int find_square(char *filename, Matrix *img) 
 {   
-    /*if (!is_valid_bitmap(filename, img)) {
+    if (!is_valid_bitmap(filename, img)) 
+    {
         return 0;
     }
 
-    FILE *file = fopen(filename, "r");
+    /*FILE *file = fopen(filename, "r");
 
     if (file == NULL) {
         fprintf(stderr, "Invalid\n");
@@ -598,7 +614,7 @@ int main(int argc, char *argv[])
                     fprintf(stderr, "Invalid\n");
                     return 1;
                 }
-                if(find_square(/*argv[2], &img) != 1*/))
+                if(find_square(argv[2], &img) != 1)
                 {
                     return 1;
                 }
