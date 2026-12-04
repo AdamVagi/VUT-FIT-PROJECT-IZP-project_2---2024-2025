@@ -17,10 +17,7 @@ void print_help() {
     printf("square  --> find the largest square\n");
 }
 
-
-
 // ------------------------------------
-// TODO: valgrind right
 // TODO: rozhodně to rozšukat do méně funkcí (protože tohle celý je docela schizácký)
 // TODO: duplicitní načítání hodnot z matice (v každé funkci na začátku = Read rows and columns) + duplicitní alokace paměti + duplicitní spousta dalších věcí
 // TODO: stejně je potřeba spustit is_valid_bitmap všude (ve všech hline, vline, square funkcích), tam umístit volání + tu alokaci bych možná teda lupnul do té funkce samotné (a nebo samozřejmě udělat separátní, protože funkcí není nikdy dost žejo)
@@ -100,11 +97,11 @@ int find_hline(char *filename, Matrix *img)
         return 0;
     }
 
-    // TODO: vzhledem k tomu, že ve všech funkcích načítám tu matici stejně a pak se jenom liší jakým způsobem je search ( tak na to načítání by to chtělo separátní funkci)
-    // + dát do ní check, kterej bude tady pod tímto
+    // TODO: vzhledem k tomu, že ve všech funkcích načítám tu matici stejně a pak se jenom liší jakým způsobem je search ( tak na to načítání by to chtělo separátní funkci) + dát do ní check, kterej bude tady pod tímto
 
     // Read rows and columns 
-    if (fscanf(file, "%d %d", &img->rows, &img->columns) != 2) {
+    if (fscanf(file, "%d %d", &img->rows, &img->columns) != 2) 
+    {
         fprintf(stderr, "Invalid\n");
         fclose(file);
         return 0;
@@ -118,9 +115,7 @@ int find_hline(char *filename, Matrix *img)
     int max_streak = 0;             
     int streak_count = 0;
     
-    // TODO: check if valid
     int help_index = 0;
-
 
     // matrix data init 
     int **matrix = malloc(img->rows * sizeof(int *));
@@ -189,10 +184,11 @@ int find_hline(char *filename, Matrix *img)
                     help_index = i;
                 }
                 
-                // TODO: check if valid 
                 // streak is closer to the left 
-                if ((streak_count == max_streak) && (temporary_start[1] > j)) {
-                    if (i > help_index) {
+                if ((streak_count == max_streak) && (temporary_start[1] > j)) 
+                {
+                    if (i > help_index) 
+                    {
                         start[0] = temporary_start[0];
                         start[1] = temporary_start[1];
                         end[0] = i;
@@ -332,10 +328,9 @@ int find_vline(char *filename, Matrix *img)
             }
 
             else {
-                // got 0, update max_streak
-                // longer, or same length but starts in a higher row (first by row, then column)
+                // got 0, update max_streak + same length but starts in a higher row 
                 if (streak_count > max_streak ||
-                   (streak_count == max_streak && streak_count > 0 && temporary_start[0] < start[0]))
+                   (streak_count == max_streak && temporary_start[0] < start[0]))
                 {
                     max_streak = streak_count;
                     start[0] = temporary_start[0];
@@ -350,7 +345,7 @@ int find_vline(char *filename, Matrix *img)
 
         // matrix end, current going streak check 
         if (streak_count > max_streak ||
-           (streak_count == max_streak && streak_count > 0 && temporary_start[0] < start[0]))
+           (streak_count == max_streak && temporary_start[0] < start[0]))
         {
             max_streak = streak_count;
             start[0] = temporary_start[0];

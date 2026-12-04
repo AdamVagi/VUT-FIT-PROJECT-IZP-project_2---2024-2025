@@ -315,15 +315,21 @@ memcheck_case()
 
 # $1 rows, $2 cols, $3 density 0-10, $4 seed
 # Prints a pseudorandom bitmap.
+# srand/rand differ between awk implementations (gawk, mawk, busybox), so the
+# generator is a Park-Miller LCG; x * 16807 < 2^46 is exact in every awk.
 gen_bitmap()
 {
     awk -v R="$1" -v C="$2" -v D="$3" -v SEED="$4" 'BEGIN {
         print R, C
-        srand(SEED)
+        x = SEED % 2147483647
+        if (x <= 0)
+            x += 2147483646
         for (i = 0; i < R; i++) {
             row = ""
-            for (j = 0; j < C; j++)
-                row = row (j == 0 ? "" : " ") (rand() < D * 0.1 ? 1 : 0)
+            for (j = 0; j < C; j++) {
+                x = (x * 16807) % 2147483647
+                row = row (j == 0 ? "" : " ") (x % 100 < D * 10 ? 1 : 0)
+            }
             print row
         }
     }'
@@ -468,7 +474,7 @@ keep_black=
 limit_time=10
 test_case 40 0.25 "velky nahodny obrazek 512x512" \
 "staticke pole s omezenou velikosti, preteceni indexu nebo prilis pomaly algoritmus" \
-"@$TESTDIR/test-input-big.txt" "411 405 440 434\n" square {} || keep_big=y
+"@$TESTDIR/test-input-big.txt" "346 420 377 451\n" square {} || keep_big=y
 
 limit_time=5
 test_case 41 0.25 "efektivita: cerny obrazek 1000x1000 do 5 s" \
