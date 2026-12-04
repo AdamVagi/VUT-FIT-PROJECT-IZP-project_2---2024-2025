@@ -22,8 +22,6 @@ void print_help() {
 // ------------------------------------
 // TODO: valgrind right
 // TODO: rozhodně to rozšukat do méně funkcí (protože tohle celý je docela schizácký)
-// TODO: a dát ty funkce za sebe od vrchu chronolicky
-// TODO: check toho structu, jestli mi k něčemu bude
 // TODO: duplicitní načítání hodnot z matice (v každé funkci na začátku = Read rows and columns) + duplicitní alokace paměti + duplicitní spousta dalších věcí
 // TODO: stejně je potřeba spustit is_valid_bitmap všude (ve všech hline, vline, square funkcích), tam umístit volání + tu alokaci bych možná teda lupnul do té funkce samotné (a nebo samozřejmě udělat separátní, protože funkcí není nikdy dost žejo)
 // ------------------------------------
@@ -387,7 +385,7 @@ int find_square(char *filename, Matrix *img)
         return 0;
     }
 
-    /*FILE *file = fopen(filename, "r");
+    FILE *file = fopen(filename, "r");
 
     if (file == NULL) {
         fprintf(stderr, "Invalid\n");
@@ -434,96 +432,104 @@ int find_square(char *filename, Matrix *img)
     }
 
     // read the matrix data
-    for (int i = 0; i < img->rows; i++) 
+    for (int i = 0; i < img->rows; i++)
     {
         for (int j = 0; j < img->columns; j++) 
         {
             if (fscanf(file, "%d", &matrix[i][j]) != 1) 
             {
                 fprintf(stderr, "Invalid\n");
+                for (int k = 0; k < img->rows; k++)
+                {
+                    free(matrix[k]);
+                }
+                free(matrix);
                 fclose(file);
                 return 0;
             }
-
-            if(matrix[i][j] < 0)
-            {
-                fprintf(stderr, "Invalid\n");
-                return 0;
-            }
         }
     }
 
-    // max size square size
-    int max_size = 0;         
-    // start + end index
-    int square_start[2] = {0}; 
-    int square_end[2] = {0};   
+    // biggest square 
+    int bigg_sq = 0;
+    int bigg_row = 0;
+    int bigg_col = 0;
 
-    // largest possible square (given matrix)
-    int size = img->rows; 
-    if (img->columns < size) 
+    for (int i = 0; i < img->rows; i++) 
     {
-        size = img->columns; 
-    }
-
-
-
-    // hochu, jakože hallo, co to má kurva jako znamenat tento vole schyzofrenní kód absolutní
-
-    // TODO: vymyslet algoritmus na hledání čtverců (pokud lze, použít ty nadefinované funkce předešlé)
-
-
-    // Searching from largest possible to 1x1
-    for (; size >= 1; size--) {
-        for (int idx = 0; idx <= img->rows - size; idx++) {
-            for (int index = 0; index <= img->columns - size; index++) {
-                int valid = 1; // Expect valid square
-
-
-            // Check the horizontal lines (top and bottom) of the square
-            for (int x = index; x < index + size; x++) {
-                // If any value in rows is not 1, mark this as invalid
-                if (matrix[idx][x] != 1 || matrix[idx + size - 1][x] != 1) {
-                    valid = 0; 
-                    break; 
-                }
+        for (int j = 0; j < img->columns; j++) 
+        {
+            // corner must be black
+            if (matrix[i][j] != 1) 
+            {
+                continue;
             }
 
-            // Check the vertical lines (left and right) of the square
-            for (int y = idx; y < idx + size; y++) {
-                // If any value in column is not 1, mark this as invalid
-                if (matrix[y][index] != 1 || matrix[y][index + size - 1] != 1) {
-                    valid = 0; 
-                    break; 
-                }
+            // biggest square that fits from this position
+            int max_size = img->rows - i;
+            if (img->columns - j < max_size) 
+            {
+                max_size = img->columns - j;
             }
-            
-            // If it's a valid 
-            if (valid) {
-                max_size = size;
-                square_start[0] = idx;
-                square_start[1] = index;
-                square_end[0] = idx + size - 1;
-                square_end[1] = index + size - 1;
-                printf("%d %d %d %d\n", square_start[0], square_start[1], square_end[0], square_end[1]); 
-                exit(0);
+
+            // only sizes bigger than the best one so far
+            for (int k = bigg_sq + 1; k <= max_size; k++) 
+            {
+                // top-right or bottom-left corner is white => no bigger square from here either
+                if (matrix[i][j + k - 1] != 1 || matrix[i + k - 1][j] != 1) 
+                {
+                    break;
+                }
+
+                int valid = 1;
+
+                // top and bottom side check
+                for (int x = j; x < j + k; x++) 
+                {
+                    if (matrix[i][x] != 1 || matrix[i + k - 1][x] != 1) 
+                    {
+                        valid = 0;
+                        break;
+                    }
+                }
+
+                // left and right side check
+                if (valid) 
+                {
+                    for (int y = i; y < i + k; y++) 
+                    {
+                        if (matrix[y][j] != 1 || matrix[y][j + k - 1] != 1) 
+                        {
+                            valid = 0;
+                            break;
+                        }
+                    }
+                }
+
+                if (valid) 
+                {
+                    bigg_sq = k;
+                    bigg_row = i;
+                    bigg_col = j;
                 }
             }
         }
     }
 
-    if(max_size == 0){
+    if (bigg_sq == 0) 
+    {
         printf("Not found\n");
-        fclose(file);
-        return 0;    
     } 
-    // Free dynamically allocated memory
-    for (int i = 0; i < img->rows; i++) {
+    else {
+        printf("%d %d %d %d\n", bigg_row, bigg_col, bigg_row + bigg_sq - 1, bigg_col + bigg_sq - 1);
+    }
+
+    for (int i = 0; i < img->rows; i++) 
+    {
         free(matrix[i]);
     }
     free(matrix);
-
-    fclose(file);*/
+    fclose(file);
     return 1;
 }
 
