@@ -17,12 +17,6 @@ void print_help() {
     printf("square  --> find the largest square\n");
 }
 
-// ------------------------------------
-// TODO: rozhodně to rozšukat do méně funkcí (protože tohle celý je docela schizácký)
-// TODO: duplicitní načítání hodnot z matice (v každé funkci na začátku = Read rows and columns) + duplicitní alokace paměti + duplicitní spousta dalších věcí
-// TODO: stejně je potřeba spustit is_valid_bitmap všude (ve všech hline, vline, square funkcích), tam umístit volání + tu alokaci bych možná teda lupnul do té funkce samotné (a nebo samozřejmě udělat separátní, protože funkcí není nikdy dost žejo)
-// ------------------------------------
-
 // matrix control
 bool is_valid_bitmap(char *filename, Matrix *img) 
 {
@@ -97,9 +91,7 @@ int find_hline(char *filename, Matrix *img)
         return 0;
     }
 
-    // TODO: vzhledem k tomu, že ve všech funkcích načítám tu matici stejně a pak se jenom liší jakým způsobem je search ( tak na to načítání by to chtělo separátní funkci) + dát do ní check, kterej bude tady pod tímto
-
-    // Read rows and columns 
+    // read rows and columns 
     if (fscanf(file, "%d %d", &img->rows, &img->columns) != 2) 
     {
         fprintf(stderr, "Invalid\n");
@@ -286,8 +278,6 @@ int find_vline(char *filename, Matrix *img)
             return 0;
         }
     }
-
-    // TODO: tady bude pak potřeba se rozhodnout, jestli to bude potřeba udělat na 2 průchody a nebo to zvládeme celý na jeden (protože ono záleží jestli načítáš po řádcích nebo a po sloupcích a jestli pak hledáš po řádcích a nebo po sloupcích)
 
     // read matrix data
     for (int i = 0; i < img->rows; i++)
