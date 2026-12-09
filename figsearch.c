@@ -4,6 +4,7 @@
 #include <ctype.h>
 #include <stdbool.h>
 
+// tady to je vlastně náhrada místo globálního intu (a možná to bylo i v zadání, nvm)
 typedef struct {
     int rows;         
     int columns; 
@@ -73,6 +74,11 @@ bool is_valid_bitmap(char *filename, Matrix *img)
 
     fclose(file);
     return true;
+
+    /*
+    false -> špatný
+    true  -> good
+    */
 }
 
 // finging longest horizontal line
@@ -171,8 +177,11 @@ int find_hline(char *filename, Matrix *img)
                     max_streak = streak_count;
                     start[0] = temporary_start[0];
                     start[1] = temporary_start[1];
+                    // - i je aktuální řádek
+                    // - j je sloupec, ve kterém jsme narazili na 0
                     end[0] = i;
                     end[1] = j-1; 
+                    // help_index = i si ukládá řádek, na kterém jsme našli aktuálně nejlepší posloupnost
                     help_index = i;
                 }
                 
@@ -320,11 +329,14 @@ int find_vline(char *filename, Matrix *img)
             else {
                 // got 0, update max_streak + same length but starts in a higher row 
                 if (streak_count > max_streak ||
+                // streaky se rovnají, ale nová posloupnost začíná ve vyšším řádku (má menší index)
                    (streak_count == max_streak && temporary_start[0] < start[0]))
                 {
                     max_streak = streak_count;
                     start[0] = temporary_start[0];
                     start[1] = temporary_start[1];
+                    // i - 1 = aktuální řádek, na kterém jsme narazili na nulu. Poslední jednička tedy byla o jeden řádek výše
+                    // j zůstává stejné, protože stále procházíme jeden a tentýž sloupec
                     end[0] = i - 1;
                     end[1] = j;
                 }
@@ -335,6 +347,7 @@ int find_vline(char *filename, Matrix *img)
 
         // matrix end, current going streak check 
         if (streak_count > max_streak ||
+            // streaky se rovnají, ale nová posloupnost začíná ve vyšším řádku (má menší index)
            (streak_count == max_streak && temporary_start[0] < start[0]))
         {
             max_streak = streak_count;
@@ -437,6 +450,7 @@ int find_square(char *filename, Matrix *img)
 
     // biggest square 
     int bigg_sq = 0;
+    // počáteční řádek a sloupec čtverce
     int bigg_row = 0;
     int bigg_col = 0;
 
@@ -468,7 +482,7 @@ int find_square(char *filename, Matrix *img)
 
                 int valid = 1;
 
-                // top and bottom side check
+                // top and bottom side check (kontrola celé strany, prostě jestli je spojitá = horní a dolní horizontální)
                 for (int x = j; x < j + k; x++) 
                 {
                     if (matrix[i][x] != 1 || matrix[i + k - 1][x] != 1) 
@@ -479,6 +493,7 @@ int find_square(char *filename, Matrix *img)
                 }
 
                 // left and right side check
+                // stejnej check jako o cyklus výš (akorát svislý hrany check)
                 if (valid) 
                 {
                     for (int y = i; y < i + k; y++) 
